@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>チェックリスト</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <!-- iPhone用設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="チェック">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --border: #e2e8f0;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 20px 0 40px;
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin: 0 0 16px;
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 12px 14px;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card);
+    }
+    button.add-btn {
+      padding: 12px 18px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    li {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    li input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    li span {
+      flex: 1;
+      font-size: 1rem;
+      word-break: break-word;
+    }
+    li.done span {
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+    button.del-btn {
+      background: transparent;
+      border: none;
+      color: var(--danger);
+      font-size: 0.9rem;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+    .footer-actions {
+      margin-top: 20px;
+      display: flex;
+      justify-content: flex-end;
+    }
+    button.clear-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>チェックリスト</h1>
+    <form class="input-row" id="addForm">
+      <input type="text" id="itemInput" placeholder="項目を入力..." required>
+      <button type="submit" class="add-btn">追加</button>
+    </form>
+    <ul id="list"></ul>
+    <div class="footer-actions">
+      <button type="button" class="clear-btn" id="clearDoneBtn">完了済みを削除</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'pwa_checklist_items_v1';
+    let items = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+    const listEl = document.getElementById('list');
+    const formEl = document.getElementById('addForm');
+    const inputEl = document.getElementById('itemInput');
+    const clearDoneBtn = document.getElementById('clearDoneBtn');
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    function render() {
+      listEl.innerHTML = '';
+      items.forEach((item, index) => {
+        const li = document.createElement('li');
+        if (item.done) li.classList.add('done');
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = item.done;
+        checkbox.addEventListener('change', () => {
+          items[index].done = checkbox.checked;
+          save();
+          render();
+        });
+
+        const span = document.createElement('span');
+        span.textContent = item.text;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'del-btn';
+        delBtn.textContent = '削除';
+        delBtn.addEventListener('click', () => {
+          items.splice(index, 1);
+          save();
+          render();
+        });
+
+        li.append(checkbox, span, delBtn);
+        listEl.appendChild(li);
+      });
+    }
+
+    formEl.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = inputEl.value.trim();
+      if (!text) return;
+      items.unshift({ text, done: false });
+      inputEl.value = '';
+      save();
+      render();
+    });
+
+    clearDoneBtn.addEventListener('click', () => {
+      items = items.filter(item => !item.done);
+      save();
+      render();
+    });
+
+    render();
+
+    // Service Worker の登録
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(console.error);
+      });
+    }
+  </script>
+</body>
+</html>
